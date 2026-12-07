@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Generated application configuration
+frontend/assets/js/config.js
+partner-ui/gcettb1/assets/js/config.js
+
+# Local backups and archives
+backup/
+*.zip
+*.bak
+*.old
+
+# Build output
+dist/
+**/dist/
+frontend/dist/
+
+# Python caches and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Supabase local state
+.supabase/
+
+# Logs and operating-system files
+*.log
+.DS_Store
+Thumbs.db
