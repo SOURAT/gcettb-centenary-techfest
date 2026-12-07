@@ -10,6 +10,9 @@
 
   <title>GCETTB Centenary Techfest 2027</title>
 
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png" />
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
 
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -362,6 +365,13 @@
 
             </li>
 
+            <li class="pt-2">
+              <a href="#" onclick="return this.getAttribute('href') !== '#'" target="_blank" rel="noopener noreferrer" class="wa-btn chamfer">
+                <i data-lucide="message-circle" class="w-4 h-4"></i>
+                <span>Join WhatsApp Community</span>
+              </a>
+            </li>
+
           </ul>
 
         </div>
@@ -374,7 +384,7 @@
 
         <span>© 2026–2027 GCETTB Techfest Organizing Committee</span>
 
-        <span>Berhampore, West Bengal · Single-Admin Portal</span>
+        <span>Berhampore, West Bengal </span>
 
       </div>
 
@@ -526,28 +536,16 @@
 
     const IMG_CAMPUS = "https://upload.wikimedia.org/wikipedia/commons/5/5a/Main_gate_GCETTB.JPG";
 
-    const PARTNERS = {
-
+const PARTNERS = {
   organizers: [
-
-    { name: "GCETTB", role: "Host Institution", logo: "./assets/gcettb-logo.jpg", url: "http://www.gcettb.ac.in/" },
-
-    { name: "GDG GCETTB", role: "Host Club", logo: "./assets/partners/gdg logo.png", url: "https://gdg.community.dev/gdg-on-campus-government-college-of-engineering-textile-technology-berhampore-india/" },
-
+    { name: "IEEE Student Branch GCETTB", role: "Host Club", logo: "./assets/partners/IEEE-Logo.jpg", url: "https://events.vtools.ieee.org/m/555348" },
+    { name: "GDG GCETTB", role: "Host Club", logo: "./assets/partners/gdg logo.png", url: "https://gdg.community.dev/gdg-on-campus-government-college-of-engineering-textile-technology-berhampore-india/" }
     // add more organizers here
-
   ],
-
   community: [
-
-    { name: "GDG GCETTB", role: "Google Developer Group", logo: "./assets/partners/gdg logo.png", url: "" },
-
-    { name: "Tech Club", role: "Technical Club", logo: "./assets/partners/techclub.png", url: "" },
-
-    // add more clubs here
-
+    // add community partners here later, for example:
+    // { name: "Club Name", role: "Technical Club", logo: "./assets/partners/club.png", url: "" }
   ]
-
 };
 
 
@@ -1440,23 +1438,9 @@ function partnerTileHtml(p, big) {
 
     const EVENT_TYPES = [
 
-      "Code Sprint",
-
       "Hackathon",
 
-      "Ideathon",
-
-      "Robotics & Hardware",
-
-      "Workshop / Seminar",
-
-      "Design & CAD",
-
-      "Textile Innovation",
-
-      "Quiz & Tech Debate",
-
-      "Exhibition / Showcase"
+      "Hardware Competition"
 
     ];
 
@@ -1774,11 +1758,16 @@ function renderEventCardHtml(ev, idx = 0) {
 
   <div class="font-mono-code text-[11px] uppercase tracking-widest mt-12 mb-4" style="color: var(--accent-brass);">Community partners</div>
 
-  <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5 sm:gap-6">
-
-    ${PARTNERS.community.map(p => partnerTileHtml(p, false)).join("")}
-
-  </div>
+  ${PARTNERS.community.length ? `
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5 sm:gap-6">
+      ${PARTNERS.community.map(p => partnerTileHtml(p, false)).join("")}
+    </div>
+  ` : `
+    <div class="tech-grid chamfer border flex flex-col items-center justify-center text-center py-12 px-4" style="background: var(--band-bg); border-color: var(--band-border);">
+      <div class="font-tech uppercase text-2xl sm:text-3xl font-bold" style="color: var(--band-text);">Coming Soon</div>
+      <div class="font-mono-code text-[11px] uppercase tracking-widest mt-2" style="color: var(--band-brass);">Our community partners will be announced shortly</div>
+    </div>
+  `}
 
 </section>
 
