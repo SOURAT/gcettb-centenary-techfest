@@ -446,6 +446,15 @@ body {
 @media (prefers-reduced-motion: reduce) { .type-cursor { animation: none; } }
 @media (min-width: 640px) { .type-line { min-height: 1.6rem; } }
 
+.wa-btn {
+  display: inline-flex; align-items: center; gap: .55rem;
+  padding: .65rem 1rem; min-height: 44px;
+  background-color: var(--band-brass); color: #0c1f42;
+  font-weight: 700; font-size: .82rem; letter-spacing: .02em;
+  transition: filter .18s ease, transform .18s ease;
+}
+.wa-btn:hover { filter: brightness(1.08); transform: translateY(-2px); }
+
 @media print {
     header, main, footer, #adminModal, #toastEl, #closeDetailModalBtn, .no-print { display: none !important; }
     body { background: #ffffff !important; color: #000000 !important; overflow: visible !important; }
