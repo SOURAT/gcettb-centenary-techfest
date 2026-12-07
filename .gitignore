@@ -36,3 +36,6 @@ venv/
 *.log
 .DS_Store
 Thumbs.db
+
+# Local backup of the previous environment template
+.env.example.local-backup
