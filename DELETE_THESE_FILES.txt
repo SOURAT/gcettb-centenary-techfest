@@ -1,0 +1,4 @@
+Delete these two files from your repo after unzipping over the project root:
+  backend/supabase/migrations/006_media_pagination_security.sql
+  backend/supabase/tests/006.test.sql
+(both are byte-identical to copies kept in backend/supabase/maintenance/superseded/)

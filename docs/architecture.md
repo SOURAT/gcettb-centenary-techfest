@@ -139,7 +139,9 @@ Important distinctions:
 
 - `002_access_control.sql` and `002_rls_and_grants.sql` are separate files with the same numeric prefix.
 - `006_site_photos.sql` and `007_media_pagination_and_paths.sql` were recovered from the live migration ledger.
-- `006_media_pagination_security.sql` is a superseded draft. An identical copy remains in `migrations/` and `maintenance/superseded/`. It was not the applied production migration.
+- `006_media_pagination_security.sql` is a superseded draft that was never applied. It now lives only in `maintenance/superseded/` (the duplicate in `migrations/` was removed).
+- `010_harden_anon_grants.sql` has been applied to production and verified (anon column-level SELECT only).
+- `011_drop_legacy_duplicate_objects.sql` is a no-op on production (maintenance/004 already ran). It exists so a fresh replay of `migrations/` does not keep `002_access_control.sql`'s `<table>_public_read using (true)` policies, which would bypass `isPublished`. It has NOT been applied to production or added to its ledger.
 - `008_category_column_and_media_fields.sql` has been applied and production-verified.
 - `009_immutable_media_objects.sql` remains deferred and has not been approved for production application.
 

@@ -10,6 +10,11 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 
+if (ALLOWED_ORIGINS.length === 0) {
+  // Fail-open fallback kept for compatibility: set the ALLOWED_ORIGINS function secret (comma-separated https origins).
+  console.warn("admin-users: ALLOWED_ORIGINS is empty; CORS falls back to '*' and origin checks are skipped");
+}
+
 const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 
 function corsHeaders(origin: string | null) {
@@ -49,8 +54,11 @@ function tempPassword(): string {
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function audit(actor: string, action: string, target: string, detail: Record<string, unknown>) {
-  await db.from("audit_log").insert({ actor, action, table_name: "profiles", row_id: target, detail });
+// Returns false (and logs) when the audit row could not be written; the caller reports it, never hides it.
+async function audit(actor: string, action: string, target: string, detail: Record<string, unknown>): Promise<boolean> {
+  const { error } = await db.from("audit_log").insert({ actor, action, table_name: "profiles", row_id: target, detail });
+  if (error) { console.error("admin-users: audit insert failed", action, target, error.message); return false; }
+  return true;
 }
 
 Deno.serve(async (req: Request) => {
@@ -99,8 +107,8 @@ Deno.serve(async (req: Request) => {
         await db.auth.admin.deleteUser(created.user.id);
         return json(req, 500, { error: "could not create profile" });
       }
-      await audit(caller.id, "ADMIN_CREATE_MAINTAINER", created.user.id, { email });
-      return json(req, 200, { user: { id: created.user.id, email, full_name: fullName }, temporary_password: password });
+      const auditOk = await audit(caller.id, "ADMIN_CREATE_MAINTAINER", created.user.id, { email });
+      return json(req, 200, { user: { id: created.user.id, email, full_name: fullName }, temporary_password: password, ...(auditOk ? {} : { audit_warning: true }) });
     }
 
     // remaining actions target an existing maintainer
@@ -111,35 +119,67 @@ Deno.serve(async (req: Request) => {
     if (!target || target.role !== "maintainer") return json(req, 404, { error: "maintainer not found" });
 
     if (action === "set_active") {
-      const active = body.active === true;
-      const { error: uErr } = await db.auth.admin.updateUserById(targetId, { ban_duration: active ? "none" : "876000h" });
-      if (uErr) return json(req, 500, { error: "could not update user" });
-      const { error: pErr } = await db.from("profiles").update({ active }).eq("id", targetId);
-      if (pErr) return json(req, 500, { error: "could not update profile" });
-      await audit(caller.id, active ? "ADMIN_ACTIVATE" : "ADMIN_DEACTIVATE", targetId, { email: target.email });
-      return json(req, 200, { ok: true });
+      // `active` must be an explicit boolean: a missing field must never silently deactivate an account.
+      if (typeof body.active !== "boolean") return json(req, 400, { error: "active must be true or false" });
+      const active = body.active;
+      const setBan = (on: boolean) => db.auth.admin.updateUserById(targetId, { ban_duration: on ? "876000h" : "none" });
+      const setProfileActive = (a: boolean) => db.from("profiles").update({ active: a }).eq("id", targetId);
+
+      if (!active) {
+        // Deactivate: cut database access FIRST. private.is_staff() checks profiles.active on every request,
+        // so existing sessions lose all write access immediately; the ban then stops token refresh / new sign-ins.
+        const { error: pErr } = await setProfileActive(false);
+        if (pErr) return json(req, 500, { error: "could not update profile" });
+        const { error: uErr } = await setBan(true);
+        if (uErr) {
+          // Fail secure: the account stays deactivated in the database. Report the partial state so it is retried.
+          await audit(caller.id, "ADMIN_DEACTIVATE_PARTIAL", targetId, { email: target.email });
+          return json(req, 500, { error: "deactivated in database but sign-in block failed; retry", partial: true });
+        }
+      } else {
+        // Activate: lift the ban first, then restore the profile; if that fails, re-ban so Auth and DB agree.
+        const { error: uErr } = await setBan(false);
+        if (uErr) return json(req, 500, { error: "could not update user" });
+        const { error: pErr } = await setProfileActive(true);
+        if (pErr) {
+          await setBan(true);
+          return json(req, 500, { error: "could not update profile" });
+        }
+      }
+      const auditOk = await audit(caller.id, active ? "ADMIN_ACTIVATE" : "ADMIN_DEACTIVATE", targetId, { email: target.email });
+      return json(req, 200, { ok: true, ...(auditOk ? {} : { audit_warning: true }) });
     }
 
     if (action === "reset_password") {
       const password = tempPassword();
       const { error: uErr } = await db.auth.admin.updateUserById(targetId, { password });
       if (uErr) return json(req, 500, { error: "could not reset password" });
-      const { error: pErr } = await db.from("profiles").update({ must_change_password: true, temp_password_hash: null }).eq("id", targetId);
-      if (pErr) return json(req, 500, { error: "could not update profile" });
-      await audit(caller.id, "ADMIN_RESET_PASSWORD", targetId, { email: target.email });
-      return json(req, 200, { temporary_password: password });
+      // ORDER MATTERS: the profiles trigger snapshots the CURRENT password hash when must_change_password is set,
+      // so the password must already be the new temporary one before this update (that snapshot proves a later change).
+      let pErr = (await db.from("profiles").update({ must_change_password: true, temp_password_hash: null }).eq("id", targetId)).error;
+      if (pErr) pErr = (await db.from("profiles").update({ must_change_password: true, temp_password_hash: null }).eq("id", targetId)).error; // one retry
+      if (pErr) {
+        // The password has already changed in Auth; tell the admin plainly so they reset again rather than guess.
+        await audit(caller.id, "ADMIN_RESET_PASSWORD_PARTIAL", targetId, { email: target.email });
+        return json(req, 500, { error: "password was changed but the profile update failed; run reset_password again", partial: true });
+      }
+      const auditOk = await audit(caller.id, "ADMIN_RESET_PASSWORD", targetId, { email: target.email });
+      return json(req, 200, { temporary_password: password, ...(auditOk ? {} : { audit_warning: true }) });
     }
 
     if (action === "reset_mfa") {
       const { data: f, error: lErr } = await db.auth.admin.mfa.listFactors({ userId: targetId });
       if (lErr) return json(req, 500, { error: "could not list factors" });
       let removed = 0;
+      let failed = 0;
       for (const factor of f?.factors ?? []) {
         const { error: dErr } = await db.auth.admin.mfa.deleteFactor({ id: factor.id, userId: targetId });
-        if (!dErr) removed++;
+        if (dErr) failed++; else removed++;
       }
-      await audit(caller.id, "ADMIN_RESET_MFA", targetId, { email: target.email, removed });
-      return json(req, 200, { ok: true, removed });
+      const auditOk = await audit(caller.id, "ADMIN_RESET_MFA", targetId, { email: target.email, removed, failed });
+      // Never report success while a factor is still enrolled.
+      if (failed > 0) return json(req, 500, { error: "some factors could not be removed; retry", removed, failed });
+      return json(req, 200, { ok: true, removed, ...(auditOk ? {} : { audit_warning: true }) });
     }
 
     return json(req, 400, { error: "unknown action" });

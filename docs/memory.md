@@ -71,13 +71,15 @@ Known migration state:
 - 002_rls_and_grants.sql: applied after the access-control migration.
 - 003_storage_media.sql: storage bucket and policies.
 - 005_media_word_mime_types.sql: Word document MIME types.
-- 006_media_pagination_security.sql: superseded draft; do not apply.
+- 006_media_pagination_security.sql: superseded draft; do not apply (lives in maintenance/superseded/ only).
 - 006_site_photos.sql: recovered from the live migration ledger.
 - 007_media_pagination_and_paths.sql: recovered from the live migration ledger.
 - 008_category_column_and_media_fields.sql: applied to production and verified.
 - 009_immutable_media_objects.sql: deferred and not authorized for production.
+- 010_harden_anon_grants.sql: applied to production and verified.
+- 011_drop_legacy_duplicate_objects.sql: repo-only, no-op on production; not applied.
 
-The two copies of the superseded 006_media_pagination_security.sql were verified to have identical SHA256 hashes.
+The duplicate of the superseded 006_media_pagination_security.sql in migrations/ was removed after verifying it was byte-identical to the copy in maintenance/superseded/.
 
 ### Migration 008 verification
 

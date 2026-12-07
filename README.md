@@ -73,7 +73,7 @@ The browser configuration file is generated locally and is intentionally exclude
 - Never use a Supabase service-role or secret key in browser configuration.
 - Use a separate Supabase project and browser-safe publishable key for contributor development.
 - Configure the same required settings as Vercel environment variables for deployment.
-- The Vercel build runs `node scripts/generate-config.js` and publishes `partner-ui/gcettb1`.
+- The Vercel build runs `node scripts/generate-config.js && node scripts/build-dist.js` and publishes `dist/` (an allow-list copy of `index.html`, `style.css` and `assets/` only, so `tests/`, `README.md` and `standalone-single-file.html` are never public). Security headers are set in `vercel.json`.
 - The publishable key is public by design; enforce access through Supabase Row Level Security and server-side authorization.
 
 ### Configuration generator test

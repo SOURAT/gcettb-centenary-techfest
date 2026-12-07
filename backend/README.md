@@ -27,6 +27,23 @@ Current production state:
   and independently verified.
 - Migration 009 (`009_immutable_media_objects.sql`) remains deferred and has
   not been approved for production.
+- Migration 010 (`010_harden_anon_grants.sql`) has been applied to production
+  (ledger name `010_harden_anon_grants`) and verified: `anon` now has column-level
+  SELECT only, so `created_by` / `updated_by` are no longer readable anonymously;
+  staff table-level SELECT is unchanged. Rollback: `maintenance/010_rollback.sql`;
+  verification: `maintenance/010_verify.sql`. Note: the live migration ledger
+  currently lists versions up to 007 plus 010; the 008 objects exist in the
+  database but 008 is not in the ledger.
+- Migration 011 (`011_drop_legacy_duplicate_objects.sql`) is in the repository only. It
+  is a no-op on production (checked read-only: none of the legacy policies, the duplicate
+  function or an active `techfest-media` bucket exist) and is not in the ledger. It makes a
+  fresh replay converge on the live state. The superseded 006 draft now lives only in
+  `maintenance/superseded/`.
+- Edge Function `admin-users` is hardened in the repository (partial-failure handling for
+  deactivate / reactivate / reset password / reset MFA, explicit boolean `active`, audit
+  failures reported instead of swallowed). It has NOT been deployed. Before deploying,
+  confirm the `ALLOWED_ORIGINS` function secret is set in Supabase; the code still falls
+  back to `*` (with a log warning) when it is empty.
 - The 009 rollback has a policy-restoration mismatch that must be corrected
   and tested before 009 can be considered for production.
 
